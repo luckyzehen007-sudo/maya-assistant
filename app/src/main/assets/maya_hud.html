@@ -3,347 +3,383 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>MAYA Holographic HUD</title>
+<title>Maya — Personal AI</title>
 <style>
   :root {
-    --bg: #030914;
-    --panel: rgba(8, 26, 48, 0.72);
-    --cyan: #29e3ff;
-    --blue: #1e78ff;
-    --glow: 0 0 18px rgba(41, 227, 255, 0.45), inset 0 0 12px rgba(30, 120, 255, 0.25);
-    --text: #dff8ff;
-    --muted: #78b3cc;
+    --bg-a: #e9f2ff;
+    --bg-b: #d7e7ff;
+    --bg-c: #c3dcff;
+    --surface: rgba(255, 255, 255, 0.72);
+    --surface-strong: rgba(255, 255, 255, 0.9);
+    --border: rgba(255, 255, 255, 0.85);
+    --ink: #132238;
+    --muted: #556b8a;
+    --accent: #2c7cf6;
+    --shadow: 0 8px 20px rgba(32, 74, 135, 0.08);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
   body {
-    background: radial-gradient(circle at 50% 34%, #092442 0%, #040d1b 58%, var(--bg) 100%);
-    color: var(--text);
-    height: 100vh;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+    height: 100vh; overflow: hidden; color: var(--ink);
+    background: linear-gradient(165deg, var(--bg-a) 0%, var(--bg-b) 52%, var(--bg-c) 100%);
+    display: flex; flex-direction: column; justify-content: space-between;
   }
-  body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    background: repeating-linear-gradient(to bottom, rgba(41, 227, 255, 0.035) 0px, rgba(41, 227, 255, 0.035) 1px, transparent 1px, transparent 4px);
-    z-index: 2;
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; z-index: 6; }
+  .icon-circle {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: var(--surface-strong); border: 1px solid var(--border);
+    box-shadow: var(--shadow); color: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700; cursor: pointer;
   }
-  .topbar {
-    position: relative;
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 14px 8px;
-    border-bottom: 1px solid rgba(41, 227, 255, 0.2);
-    background: rgba(4, 15, 30, 0.75);
+  .brand-title { font-size: 20px; font-weight: 800; color: var(--ink); }
+  .main-scroll { flex: 1; overflow-y: auto; padding: 4px 16px 10px; display: flex; flex-direction: column; gap: 12px; }
+  .view { display: none; flex-direction: column; gap: 12px; }
+  .view.active { display: flex; }
+  .greet-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .greet-sub { font-size: 16px; color: #394e6d; font-weight: 500; }
+  .greet-name { font-size: 32px; line-height: 1.05; font-weight: 800; color: #0f1d33; margin-top: 2px; }
+  .energy-pill {
+    background: var(--surface-strong); border: 1px solid var(--border);
+    box-shadow: var(--shadow); border-radius: 16px; padding: 8px 12px; text-align: center; min-width: 74px;
   }
-  .brand { font-size: 15px; font-weight: 800; letter-spacing: 2px; color: var(--cyan); text-shadow: 0 0 10px rgba(41, 227, 255, 0.7); }
-  .creator { font-size: 11px; color: var(--muted); }
-  .status-pill {
-    font-size: 10px;
-    letter-spacing: 1px;
-    padding: 4px 9px;
-    border-radius: 999px;
-    border: 1px solid rgba(41, 227, 255, 0.5);
-    background: rgba(16, 68, 118, 0.45);
-    color: var(--cyan);
+  .energy-num { font-size: 14px; font-weight: 800; color: var(--ink); }
+  .energy-lbl { font-size: 11px; color: var(--muted); }
+  .orb-stage { height: 170px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .orb-halo {
+    position: absolute; width: 168px; height: 168px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(244, 114, 154, 0.24) 0%, rgba(124, 179, 255, 0.14) 55%, transparent 75%);
+    animation: orbPulse 2.8s ease-in-out infinite;
   }
-  .workspace {
-    position: relative;
-    z-index: 4;
-    flex: 1;
-    display: flex;
-    min-height: 0;
+  .orb-core {
+    width: 112px; height: 112px; border-radius: 50%;
+    border: 4px solid rgba(240, 128, 162, 0.72);
+    background: radial-gradient(circle at 40% 35%, #241936 0%, #0b0d19 72%);
+    box-shadow: 0 10px 26px rgba(25, 55, 110, 0.22);
+    display: flex; align-items: center; justify-content: center;
+    color: #ffd380; font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    position: relative; z-index: 2; cursor: pointer;
   }
-  .side-tabs {
-    width: 68px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 8px;
-    padding: 8px 6px;
-    border-right: 1px solid rgba(41, 227, 255, 0.18);
-    background: rgba(4, 14, 28, 0.65);
+  .chip-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .glass-chip {
+    background: var(--surface-strong); border: 1px solid var(--border);
+    box-shadow: var(--shadow); border-radius: 16px; padding: 11px 8px;
+    text-align: center; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer;
   }
-  .tab-btn {
-    background: var(--panel);
-    border: 1px solid rgba(41, 227, 255, 0.25);
-    border-radius: 8px;
-    color: var(--muted);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.6px;
-    padding: 9px 4px;
-    text-align: center;
-    cursor: pointer;
-    transition: 0.2s ease;
+  .glass-tile {
+    background: var(--surface-strong); border: 1px solid var(--border);
+    box-shadow: var(--shadow); border-radius: 18px; padding: 11px 12px; cursor: pointer;
   }
-  .tab-btn.active {
-    color: #fff;
-    border-color: var(--cyan);
-    background: rgba(24, 112, 196, 0.45);
-    box-shadow: var(--glow);
+  .tile-top { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .tile-big { font-size: 18px; font-weight: 800; color: var(--ink); margin-top: 4px; }
+  .tile-foot { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .feed-card {
+    background: var(--surface); border: 1px solid var(--border);
+    box-shadow: var(--shadow); border-radius: 18px; padding: 10px 12px;
   }
-  .stage {
-    flex: 1;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 12px;
-    overflow-y: auto;
+  .feed-title { font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: 0.7px; margin-bottom: 4px; text-transform: uppercase; }
+  .feed-log { max-height: 78px; overflow-y: auto; font-size: 12px; line-height: 1.4; white-space: pre-wrap; color: var(--ink); }
+  .ask-row { display: flex; align-items: center; gap: 8px; padding: 0 16px 8px; z-index: 5; }
+  .ask-box {
+    flex: 1; display: flex; align-items: center; gap: 8px;
+    background: var(--surface-strong); border: 1px solid var(--border);
+    box-shadow: var(--shadow); border-radius: 999px; padding: 6px 8px 6px 14px;
   }
-  .holo-wrap {
-    position: relative;
-    width: 210px;
-    height: 225px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: 4px;
+  .ask-input { flex: 1; border: none; background: transparent; font-size: 13px; color: var(--ink); outline: none; }
+  .send-round {
+    width: 34px; height: 34px; border-radius: 50%; border: none;
+    background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
   }
-  .ring {
-    position: absolute;
-    border-radius: 50%;
-    border: 1px solid rgba(41, 227, 255, 0.35);
-    box-shadow: 0 0 14px rgba(41, 227, 255, 0.25);
+  .bottom-nav {
+    display: flex; align-items: center; justify-content: space-around;
+    padding: 6px 10px 10px; background: rgba(244, 248, 255, 0.92);
+    border-top: 1px solid rgba(255, 255, 255, 0.9); z-index: 6;
   }
-  .ring-1 { width: 196px; height: 196px; border-style: dashed; animation: spin 16s linear infinite; }
-  .ring-2 { width: 162px; height: 162px; border-color: rgba(30, 120, 255, 0.5); animation: pulse 2.6s ease-in-out infinite; }
-  .holo-core {
-    width: 112px;
-    height: 156px;
-    border-radius: 56px 56px 26px 26px;
-    background: linear-gradient(180deg, rgba(41, 227, 255, 0.34) 0%, rgba(30, 120, 255, 0.16) 65%, rgba(41, 227, 255, 0.04) 100%);
-    border: 1px solid rgba(41, 227, 255, 0.65);
-    box-shadow: 0 0 28px rgba(41, 227, 255, 0.45), inset 0 0 22px rgba(41, 227, 255, 0.25);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 10px;
-    animation: floatY 3.2s ease-in-out infinite;
+  .b-btn { border: none; background: transparent; color: #4b6182; font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 14px; cursor: pointer; }
+  .b-btn.active { background: var(--accent); color: #fff; }
+  .b-mic {
+    width: 50px; height: 50px; border-radius: 50%; border: 3px solid #fff;
+    background: linear-gradient(180deg, #5ba0ff 0%, #246fe5 100%);
+    box-shadow: 0 6px 18px rgba(36, 111, 229, 0.35); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer;
   }
-  .holo-head {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    border: 1.5px solid var(--cyan);
-    background: rgba(41, 227, 255, 0.22);
-    margin-bottom: 8px;
-    box-shadow: 0 0 12px rgba(41, 227, 255, 0.7);
+  .term-screen {
+    background: #0b1220; color: #7ef9c6; border-radius: 16px;
+    padding: 12px; font-family: monospace; font-size: 12px; display: flex; flex-direction: column; gap: 8px;
   }
-  .holo-label { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #fff; }
-  .holo-sub { font-size: 9px; color: var(--cyan); margin-top: 3px; }
-  .hud-card {
-    width: 100%;
-    background: var(--panel);
-    border: 1px solid rgba(41, 227, 255, 0.3);
-    border-radius: 12px;
-    padding: 10px;
-    box-shadow: var(--glow);
-    margin-top: 6px;
+  .term-out { height: 220px; overflow-y: auto; white-space: pre-wrap; line-height: 1.4; }
+  .term-in-row { display: flex; gap: 6px; }
+  .term-in { flex: 1; background: #142038; color: #fff; border: 1px solid #2b426e; border-radius: 8px; padding: 8px; font-family: monospace; font-size: 12px; outline: none; }
+  .term-run { background: #246fe5; color: #fff; border: none; border-radius: 8px; padding: 0 12px; font-weight: 700; cursor: pointer; }
+  .market-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,0.68); margin-top: 6px; font-size: 13px;
   }
-  .hud-title { font-size: 10px; letter-spacing: 1.2px; color: var(--cyan); margin-bottom: 6px; text-transform: uppercase; }
-  .hud-log {
-    max-height: 112px;
-    overflow-y: auto;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--text);
-    white-space: pre-wrap;
+  .chg-up { color: #0f8a4b; font-weight: 700; }
+  .chg-dn { color: #c92a2a; font-weight: 700; }
+  .drawer-backdrop { position: fixed; inset: 0; background: rgba(12, 24, 44, 0.35); display: none; z-index: 20; }
+  .drawer-backdrop.open { display: block; }
+  .drawer {
+    position: fixed; top: 0; left: -82%; width: 78%; max-width: 310px; height: 100vh;
+    background: linear-gradient(180deg, #eef5ff 0%, #dceaff 100%);
+    box-shadow: 12px 0 32px rgba(15, 35, 70, 0.22); z-index: 25; transition: left 0.22s ease;
+    padding: 14px 12px 24px; overflow-y: auto;
   }
-  .quick-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    width: 100%;
-    margin-top: 8px;
+  .drawer.open { left: 0; }
+  .d-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .d-logo {
+    width: 44px; height: 44px; border-radius: 12px; background: #10203a; color: #54a3ff;
+    display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;
   }
-  .mini-btn {
-    background: rgba(13, 46, 82, 0.8);
-    border: 1px solid rgba(41, 227, 255, 0.32);
-    color: var(--cyan);
-    border-radius: 8px;
-    padding: 7px 4px;
-    font-size: 10px;
-    font-weight: 700;
-    cursor: pointer;
+  .d-search {
+    width: 100%; border: 1px solid #fff; background: rgba(255,255,255,0.85);
+    border-radius: 14px; padding: 9px 12px; font-size: 12px; color: var(--ink); margin-bottom: 12px; outline: none;
   }
-  .panel-view { display: none; width: 100%; }
-  .panel-view.active { display: block; }
-  .info-line { font-size: 12px; color: var(--muted); padding: 6px 0; border-bottom: 1px dashed rgba(41, 227, 255, 0.16); }
-  .info-line strong { color: var(--text); }
-  .dock {
-    position: relative;
-    z-index: 5;
-    padding: 8px 12px 12px;
-    border-top: 1px solid rgba(41, 227, 255, 0.22);
-    background: rgba(4, 15, 30, 0.88);
+  .d-sec { font-size: 11px; font-weight: 800; color: #5a7091; letter-spacing: 0.8px; margin: 10px 4px 6px; }
+  .d-item {
+    width: 100%; text-align: left; border: 1px solid rgba(255,255,255,0.85);
+    background: rgba(255,255,255,0.78); border-radius: 14px; padding: 10px 12px;
+    margin-bottom: 7px; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer;
   }
-  .input-bar { display: flex; gap: 8px; align-items: center; }
-  .cmd-input {
-    flex: 1;
-    background: rgba(8, 28, 52, 0.9);
-    border: 1px solid rgba(41, 227, 255, 0.4);
-    border-radius: 10px;
-    padding: 10px 12px;
-    color: #fff;
-    font-size: 13px;
-    outline: none;
+  .d-item.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .d-foot { margin-top: 12px; font-size: 11px; color: var(--muted); padding: 0 4px; }
+  @keyframes orbPulse {
+    0%, 100% { transform: scale(0.95); opacity: 0.7; }
+    50% { transform: scale(1.06); opacity: 1; }
   }
-  .send-btn, .mic-btn {
-    border: 1px solid var(--cyan);
-    border-radius: 10px;
-    padding: 10px 12px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.7px;
-    cursor: pointer;
-  }
-  .send-btn { background: rgba(24, 112, 196, 0.5); color: #fff; }
-  .mic-btn { background: rgba(41, 227, 255, 0.2); color: var(--cyan); box-shadow: 0 0 12px rgba(41, 227, 255, 0.35); }
-  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-  @keyframes pulse { 0%, 100% { transform: scale(0.96); opacity: 0.65; } 50% { transform: scale(1.04); opacity: 1; } }
-  @keyframes floatY { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
 </style>
 </head>
 <body>
-  <div class="topbar">
-    <div>
-      <div class="brand">MAYA HUD</div>
-      <div class="creator">Creator: Lucky Zehen</div>
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="closeDrawer()"></div>
+  <aside id="sideDrawer" class="drawer">
+    <div class="d-head">
+      <div class="d-logo">MAYA</div>
+      <div>
+        <div style="font-size:16px;font-weight:800;">Maya</div>
+        <div style="font-size:11px;color:#556b8a;">Creator: Lucky Zehen</div>
+      </div>
     </div>
-    <div id="statusPill" class="status-pill">STANDBY</div>
-  </div>
+    <input id="drawerSearch" class="d-search" type="text" placeholder="Settings me dhundo" oninput="filterDrawer(this.value)" />
+    <div class="d-sec">HOME</div>
+    <button class="d-item active" data-v="home" onclick="showView('home')">Home</button>
+    <button class="d-item" data-v="home" onclick="showView('home')">Maya Home</button>
+    <div class="d-sec">KAAM-KAAJ</div>
+    <button class="d-item" data-v="markets" onclick="showView('markets')">Markets (Share Market)</button>
+    <button class="d-item" data-v="studio" onclick="showView('studio')">Marketing & Studio</button>
+    <button class="d-item" data-v="docs" onclick="showView('docs')">Documents</button>
+    <button class="d-item" data-v="photos" onclick="showView('photos')">Meri photos</button>
+    <button class="d-item" data-v="coding" onclick="showView('coding')">Website / Coding</button>
+    <button class="d-item" data-v="terminal" onclick="showView('terminal')">Terminal</button>
+    <button class="d-item" data-v="games" onclick="showView('games')">Games with Maya</button>
+    <button class="d-item" data-v="browser" onclick="runBridgeAction('browser')">Browser</button>
+    <div class="d-sec">SYSTEM</div>
+    <button class="d-item" data-v="settings" onclick="showView('settings')">Settings</button>
+    <button class="d-item" data-v="rules" onclick="showView('rules')">Maya ke rules</button>
+    <button class="d-item" data-v="sync" onclick="showView('sync')">PC ⇄ Phone</button>
+    <div class="d-sec">AUR</div>
+    <button class="d-item" data-v="privacy" onclick="showView('privacy')">Privacy Policy</button>
+    <div class="d-foot">MAYA Custom Build • Unlimited Local HUD</div>
+  </aside>
 
-  <div class="workspace">
-    <div class="side-tabs">
-      <button class="tab-btn active" data-tab="hud" onclick="openTab('hud')">HUD</button>
-      <button class="tab-btn" data-tab="memory" onclick="openTab('memory')">MEMORY</button>
-      <button class="tab-btn" data-tab="skills" onclick="openTab('skills')">SKILLS</button>
-      <button class="tab-btn" data-tab="character" onclick="openTab('character')">CHARACTER</button>
-      <button class="tab-btn" data-tab="settings" onclick="openTab('settings')">SETTINGS</button>
-    </div>
+  <header class="topbar">
+    <button class="icon-circle" onclick="openDrawer()">≡</button>
+    <div id="topTitle" class="brand-title">Maya</div>
+    <button class="icon-circle" onclick="showView('settings')">🔔</button>
+  </header>
 
-    <div class="stage">
-      <div id="view-hud" class="panel-view active">
-        <div style="display:flex; justify-content:center;">
-          <div class="holo-wrap">
-            <div class="ring ring-1"></div>
-            <div class="ring ring-2"></div>
-            <div class="holo-core">
-              <div class="holo-head"></div>
-              <div class="holo-label">M.A.Y.A</div>
-              <div id="holoSub" class="holo-sub">HOLOGRAM ONLINE</div>
-            </div>
+  <main class="main-scroll">
+    <section id="view-home" class="view active">
+      <div class="greet-row">
+        <div>
+          <div class="greet-sub">Good evening,</div>
+          <div class="greet-name">Lucky Zehen</div>
+        </div>
+        <div class="energy-pill">
+          <div class="energy-num">∞</div>
+          <div class="energy-lbl">Energy</div>
+        </div>
+      </div>
+      <div class="orb-stage">
+        <div class="orb-halo"></div>
+        <div class="orb-core" onclick="runBridgeAction('live')">MAYA LIVE</div>
+      </div>
+      <div class="chip-grid-3">
+        <div class="glass-chip" onclick="sendQuick('Music ya gaane ke baare mein batao')">♪ Gaane</div>
+        <div class="glass-chip" onclick="sendQuick('Aaj ka study plan banao')">Padhai</div>
+        <div class="glass-chip" onclick="showView('yaadein')">Journal</div>
+      </div>
+      <div class="chip-grid-3">
+        <div class="glass-tile" onclick="sendQuick('Aaj ka mausam kaisa hai')">
+          <div class="tile-top">Mausam</div>
+          <div class="tile-big">—</div>
+          <div class="tile-foot">Tap for info</div>
+        </div>
+        <div class="glass-tile" onclick="showView('markets')">
+          <div class="tile-top">Markets</div>
+          <div class="tile-big">NIFTY</div>
+          <div class="tile-foot">Watchlist</div>
+        </div>
+        <div class="glass-tile" onclick="sendQuick('Mera mood aur motivation check karo')">
+          <div class="tile-top">Mood</div>
+          <div class="tile-big">Focus</div>
+          <div class="tile-foot">Sab badhiya</div>
+        </div>
+      </div>
+      <div class="feed-card">
+        <div id="statusLine" class="feed-title">MAYA BOLIYE • STANDBY</div>
+        <div id="logBox" class="feed-log">MAYA: Mujhe Lucky Zehen ne banaya hai, aur wahi mere creator aur owner hain.</div>
+      </div>
+    </section>
+
+    <section id="view-terminal" class="view">
+      <div class="feed-card">
+        <div class="feed-title">MAYA Terminal (Phase 1 Console)</div>
+        <div class="term-screen">
+          <div id="termOut" class="term-out">lucky@maya:~$ maya status
+[OK] HUD Loaded | Creator: Lucky Zehen | Mode: Ready
+Type 'help', 'markets', 'whoami', 'date', or ask Maya...</div>
+          <div class="term-in-row">
+            <input id="termCmd" class="term-in" type="text" placeholder="Command likho (help, markets, whoami)..." />
+            <button class="term-run" onclick="runTerm()">RUN</button>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="quick-row">
-          <button class="mini-btn" onclick="triggerAction('studio')">STUDIO PLAN</button>
-          <button class="mini-btn" onclick="triggerAction('kali')">KALI LESSON</button>
-          <button class="mini-btn" onclick="triggerAction('live')">LIVE MODE</button>
-        </div>
-
-        <div class="hud-card">
-          <div class="hud-title">Neural Stream</div>
-          <div id="hudLog" class="hud-log">MAYA: Mujhe Lucky Zehen ne banaya hai, aur wahi mere creator aur owner hain.</div>
+    <section id="view-markets" class="view">
+      <div class="feed-card">
+        <div class="feed-title">Share Market Watchlist</div>
+        <div class="market-row"><span><b>NIFTY 50</b></span><span class="chg-up">+0.42%</span></div>
+        <div class="market-row"><span><b>BANK NIFTY</b></span><span class="chg-dn">-0.18%</span></div>
+        <div class="market-row"><span><b>RELIANCE</b></span><span class="chg-up">+1.15%</span></div>
+        <div class="market-row"><span><b>TCS</b></span><span class="chg-up">+0.64%</span></div>
+        <div style="margin-top:10px;">
+          <button class="glass-chip" style="width:100%;" onclick="sendQuick('Indian share market aur NIFTY ke baare mein samjhao')">Maya se Market Analysis Poochho</button>
         </div>
       </div>
+    </section>
 
-      <div id="view-memory" class="panel-view">
-        <div class="hud-card">
-          <div class="hud-title">Memory Core</div>
-          <div class="info-line"><strong>Creator & Owner:</strong> Lucky Zehen</div>
-          <div class="info-line"><strong>Language Mode:</strong> Hinglish / Hindi (hi-IN)</div>
-          <div class="info-line"><strong>Session State:</strong> Active Local & Cloud Brain Link</div>
-        </div>
+    <section id="view-yaadein" class="view">
+      <div class="feed-card">
+        <div class="feed-title">Yaadein & Journal</div>
+        <p style="font-size:13px;line-height:1.5;">Creator & Owner: <b>Lucky Zehen</b><br/>Custom Android Assistant build active without paid license restrictions.</p>
       </div>
+    </section>
 
-      <div id="view-skills" class="panel-view">
-        <div class="hud-card">
-          <div class="hud-title">Active Skills</div>
-          <div class="info-line"><strong>Voice Loop:</strong> Continuous SpeechRecognizer + TTS</div>
-          <div class="info-line"><strong>Studio Engine:</strong> Script / Photo / 30-Min Video Planner</div>
-          <div class="info-line"><strong>Command Router:</strong> System & Identity Actions</div>
-        </div>
+    <section id="view-scan" class="view">
+      <div class="feed-card">
+        <div class="feed-title">Scan & Vision</div>
+        <p style="font-size:13px;line-height:1.5;margin-bottom:8px;">Kisi text, note, ya topic ke baare mein poochhne ke liye neeche type karo ya mic dabao.</p>
+        <button class="glass-chip" style="width:100%;" onclick="sendQuick('Ek copy ya photo ka text kaise padha aur samjha jata hai?')">Ask Maya About Scan</button>
       </div>
+    </section>
 
-      <div id="view-character" class="panel-view">
-        <div class="hud-card">
-          <div class="hud-title">Hologram Persona</div>
-          <div class="info-line"><strong>Avatar Style:</strong> Glowing Blue Sci-Fi Hologram</div>
-          <div class="info-line"><strong>Tone Engine:</strong> Dynamic Mood & Emotion Response</div>
-          <div class="info-line"><strong>Custom Asset:</strong> Ready for Holo Media Overlay</div>
-        </div>
+    <section id="view-studio" class="view"><div class="feed-card"><div class="feed-title">Marketing & Studio Plan</div><p style="font-size:13px;">30-minute video plan, script, aur content ideas ke liye neeche command bhejo.</p></div></section>
+    <section id="view-docs" class="view"><div class="feed-card"><div class="feed-title">Documents</div><p style="font-size:13px;">Notes aur drafts yahan manage honge.</p></div></section>
+    <section id="view-photos" class="view"><div class="feed-card"><div class="feed-title">Meri Photos</div><p style="font-size:13px;">Gallery aur visual assets section.</p></div></section>
+    <section id="view-coding" class="view"><div class="feed-card"><div class="feed-title">Website / Coding</div><p style="font-size:13px;">HTML, Kotlin, aur GitHub Actions workflow tools.</p></div></section>
+    <section id="view-games" class="view"><div class="feed-card"><div class="feed-title">Games with Maya</div><p style="font-size:13px;">Voice quiz aur word games ready.</p></div></section>
+    <section id="view-rules" class="view"><div class="feed-card"><div class="feed-title">Maya Ke Rules</div><p style="font-size:13px;">Creator aur owner Lucky Zehen hain; responses Hinglish/Hindi mein honge.</p></div></section>
+    <section id="view-sync" class="view"><div class="feed-card"><div class="feed-title">PC ⇄ Phone</div><p style="font-size:13px;">Cloud Shell aur phone ke beech workflow sync setup.</p></div></section>
+    <section id="view-privacy" class="view"><div class="feed-card"><div class="feed-title">Privacy Policy</div><p style="font-size:13px;">Aapka code aur configuration aapke apne repository mein rehta hai.</p></div></section>
+    <section id="view-settings" class="view">
+      <div class="feed-card">
+        <div class="feed-title">Settings</div>
+        <p style="font-size:13px;line-height:1.5;">• Voice & TTS: Hindi / Hinglish (hi-IN)<br/>• No paid paywall or daily minute lock</p>
       </div>
+    </section>
+  </main>
 
-      <div id="view-settings" class="panel-view">
-        <div class="hud-card">
-          <div class="hud-title">HUD Settings</div>
-          <div class="info-line"><strong>Mic Permission:</strong> RECORD_AUDIO Bridge</div>
-          <div class="info-line"><strong>Display Mode:</strong> Immersive Holographic WebView</div>
-          <div class="info-line"><button class="mini-btn" onclick="triggerAction('live')">TOGGLE LIVE VOICE</button></div>
-        </div>
-      </div>
+  <div class="ask-row">
+    <div class="ask-box">
+      <span style="font-size:14px;color:#556b8a;">📎</span>
+      <input id="askInput" class="ask-input" type="text" placeholder="Maya se kuch bhi poochho..." />
+      <button class="send-round" onclick="sendAsk()">➤</button>
     </div>
   </div>
 
-  <div class="dock">
-    <div class="input-bar">
-      <input id="cmdInput" class="cmd-input" type="text" placeholder="Bolne, script, photo, 30-min video ya Kali ke liye likho..." />
-      <button class="send-btn" onclick="sendCmd()">SEND</button>
-      <button class="mic-btn" onclick="triggerAction('live')">LIVE</button>
-    </div>
-  </div>
+  <nav class="bottom-nav">
+    <button class="b-btn active" data-b="home" onclick="showView('home')">Home</button>
+    <button class="b-btn" data-b="scan" onclick="showView('scan')">Scan</button>
+    <button class="b-mic" onclick="runBridgeAction('live')">🎤</button>
+    <button class="b-btn" data-b="yaadein" onclick="showView('yaadein')">Yaadein</button>
+    <button class="b-btn" data-b="terminal" onclick="showView('terminal')">Terminal</button>
+  </nav>
 
 <script>
-  function openTab(tabName) {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-    document.querySelectorAll('.panel-view').forEach(v => v.classList.remove('active'));
-    const target = document.getElementById('view-' + tabName);
-    if (target) target.classList.add('active');
-    if (window.MayaBridge && window.MayaBridge.onTabSelected) {
-      window.MayaBridge.onTabSelected(tabName);
-    }
-  }
-
-  function sendCmd() {
-    const input = document.getElementById('cmdInput');
-    const text = (input.value || '').trim();
-    if (!text) return;
-    input.value = '';
-    if (window.MayaBridge && window.MayaBridge.submitText) {
-      window.MayaBridge.submitText(text);
-    }
-  }
-
-  function triggerAction(actionName) {
-    if (window.MayaBridge && window.MayaBridge.runAction) {
-      window.MayaBridge.runAction(actionName);
-    }
-  }
-
-  window.mayaAppendLine = function(line) {
-    const log = document.getElementById('hudLog');
-    if (!log) return;
-    log.textContent += (log.textContent ? '\n' : '') + line;
-    log.scrollTop = log.scrollHeight;
+  const titles = {
+    home: 'Maya', terminal: 'Terminal', markets: 'Markets', yaadein: 'Yaadein',
+    scan: 'Scan', studio: 'Studio', docs: 'Documents', photos: 'Meri photos',
+    coding: 'Coding', games: 'Games', settings: 'Settings', rules: 'Maya ke rules',
+    sync: 'PC ⇄ Phone', privacy: 'Privacy Policy'
   };
-
+  function openDrawer() {
+    document.getElementById('sideDrawer').classList.add('open');
+    document.getElementById('drawerBackdrop').classList.add('open');
+  }
+  function closeDrawer() {
+    document.getElementById('sideDrawer').classList.remove('open');
+    document.getElementById('drawerBackdrop').classList.remove('open');
+  }
+  function filterDrawer(q) {
+    const k = (q || '').toLowerCase().trim();
+    document.querySelectorAll('.d-item').forEach(btn => {
+      btn.style.display = (!k || btn.textContent.toLowerCase().includes(k)) ? 'block' : 'none';
+    });
+  }
+  function showView(v) {
+    closeDrawer();
+    document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+    const target = document.getElementById('view-' + v);
+    if (target) target.classList.add('active');
+    document.getElementById('topTitle').textContent = titles[v] || 'Maya';
+    document.querySelectorAll('.b-btn').forEach(b => b.classList.toggle('active', b.dataset.b === v));
+    document.querySelectorAll('.d-item').forEach(d => d.classList.toggle('active', d.dataset.v === v));
+  }
+  function sendQuick(txt) {
+    showView('home');
+    if (window.MayaBridge && window.MayaBridge.submitText) window.MayaBridge.submitText(txt);
+  }
+  function sendAsk() {
+    const inp = document.getElementById('askInput');
+    const txt = (inp.value || '').trim();
+    if (!txt) return;
+    inp.value = '';
+    if (window.MayaBridge && window.MayaBridge.submitText) window.MayaBridge.submitText(txt);
+  }
+  function runBridgeAction(act) {
+    if (act === 'browser') {
+      if (window.MayaBridge && window.MayaBridge.openUrl) window.MayaBridge.openUrl('https://www.google.com');
+      return;
+    }
+    if (window.MayaBridge && window.MayaBridge.runAction) window.MayaBridge.runAction(act);
+  }
+  function appendTerm(line) {
+    const out = document.getElementById('termOut');
+    if (!out) return;
+    out.textContent += '\n' + line;
+    out.scrollTop = out.scrollHeight;
+  }
+  function runTerm() {
+    const inp = document.getElementById('termCmd');
+    const cmd = (inp.value || '').trim();
+    if (!cmd) return;
+    inp.value = '';
+    appendTerm('lucky@maya:~$ ' + cmd);
+    const low = cmd.toLowerCase();
+    if (low === 'help') appendTerm('Commands: help, whoami, date, markets, clear, or any AI prompt');
+    else if (low === 'whoami') appendTerm('Lucky Zehen (MAYA HUD User)');
+    else if (low === 'date') appendTerm(new Date().toString());
+    else if (low === 'markets') { showView('markets'); appendTerm('Opened Markets view.'); }
+    else if (low === 'clear') document.getElementById('termOut').textContent = 'lucky@maya:~$ clear';
+    else if (window.MayaBridge && window.MayaBridge.submitText) window.MayaBridge.submitText(cmd);
+  }
+  window.mayaAppendLine = function(line) {
+    const box = document.getElementById('logBox');
+    if (box) { box.textContent += (box.textContent ? '\n' : '') + line; box.scrollTop = box.scrollHeight; }
+    appendTerm('[MAYA] ' + line);
+  };
   window.mayaSetStatus = function(statusText, subText) {
-    const pill = document.getElementById('statusPill');
-    const sub = document.getElementById('holoSub');
-    if (pill) pill.textContent = statusText;
-    if (sub && subText) sub.textContent = subText;
+    const st = document.getElementById('statusLine');
+    if (st) st.textContent = (statusText || 'STANDBY') + (subText ? ' • ' + subText : '');
   };
 </script>
 </body>
